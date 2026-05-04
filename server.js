@@ -6,6 +6,7 @@ import streamifier from "streamifier";
 
 const app = express();
 app.use(cors());
+app.use(express.json());
 
 cloudinary.config({
   cloud_name: "ddtdcn3g5",
@@ -15,26 +16,40 @@ cloudinary.config({
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-function uploadToCloudinary(buffer, resource_type) {
+// upload helper
+function uploadToCloudinary(buffer) {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      { resource_type: "auto", folder: "galerie" },
-      (err, result) => {
-        if (result) resolve(result.secure_url);
-        else reject(err);
+      {
+        folder: "galerie",
+        resource_type: "image"
+      },
+      (error, result) => {
+        if (error) return reject(error);
+        resolve(result.secure_url); // 🔥 AICI e cheia
       }
     );
+
     streamifier.createReadStream(buffer).pipe(stream);
   });
 }
 
+// upload route
 app.post("/upload", upload.single("file"), async (req, res) => {
   try {
+    if (!req.file) {
+      return res.status(400).json({ error: "No file uploaded" });
+    }
+
     const url = await uploadToCloudinary(req.file.buffer);
+
+    // 🔥 IMPORTANT: returnezi URL-ul corect
     res.json({ url });
-  } catch (e) {
-    res.status(500).send("error");
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Upload failed" });
   }
 });
 
-app.listen(3000, () => console.log("running"));
+app.listen(3000, () => console.log("Server running on port 3000"));
